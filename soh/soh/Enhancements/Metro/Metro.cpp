@@ -7,6 +7,7 @@
 #include <vector>
 
 #include <ship/Context.h>
+#include <ship/debug/Console.h>
 
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
 #include "soh/Notification/Notification.h"
