@@ -6,12 +6,16 @@
 
 #include "soh/cvar_prefixes.h"
 #include "soh/ShipInit.hpp"
+#include "soh/Enhancements/Metro/Metro.h"
 
 static std::atomic<float> sMasterVolume{ 40.0f / 100.0f };
 static std::atomic<int32_t> sOctaveDrop{ 0 };
 static std::atomic<int32_t> sMirroredWorld{ 0 };
 
 float AudioSettings_GetMasterVolume(void) {
+    if (Metro_IsMuted()) {
+        return 0.0f;
+    }
     return sMasterVolume.load(std::memory_order_relaxed);
 }
 

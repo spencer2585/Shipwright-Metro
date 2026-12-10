@@ -1,0 +1,72 @@
+diff --git a/src/fast/backends/gfx_dxgi.cpp b/src/fast/backends/gfx_dxgi.cpp
+index 09c04da..ca0e11f 100644
+--- a/src/fast/backends/gfx_dxgi.cpp
++++ b/src/fast/backends/gfx_dxgi.cpp
+@@ -2,6 +2,7 @@
+ 
+ #include <stdint.h>
+ #include <math.h>
++#include <cstdlib>
+ 
+ #include <map>
+ #include <set>
+@@ -85,6 +86,18 @@ void GfxWindowBackendDXGI::ApplyMaxFrameLatency(bool first) {
+     mAppliedMaxFrameLatency = mMaxFrameLatency;
+ }
+ 
++// Metro: when METRO_PARENT_HWND is set, the game window is created as a child of that window.
++static HWND sMetroParent = nullptr;
++
++static HWND GetMetroParent() {
++    const char* value = std::getenv("METRO_PARENT_HWND");
++    if (value == nullptr || value[0] == '\0') {
++        return nullptr;
++    }
++    HWND parent = reinterpret_cast<HWND>(static_cast<uintptr_t>(std::strtoull(value, nullptr, 0)));
++    return IsWindow(parent) ? parent : nullptr;
++}
++
+ static std::vector<std::tuple<HMONITOR, RECT, BOOL>> GetMonitorList() {
+     std::vector<std::tuple<HMONITOR, RECT, BOOL>> monitors;
+     EnumDisplayMonitors(
+@@ -151,7 +164,7 @@ void GfxWindowBackendDXGI::ToggleBorderlessWindowFullScreen(bool enable, bool ca
+     // sync interval of latency extra. On Win 10 however (maybe Win 8 too), due to
+     // "fullscreen optimizations" the latency is eliminated.
+ 
+-    if (enable == mFullScreen) {
++    if (enable == mFullScreen || sMetroParent != nullptr) {
+         return;
+     }
+ 
+@@ -431,6 +444,9 @@ static LRESULT CALLBACK gfx_dxgi_wnd_proc(HWND h_wnd, UINT message, WPARAM w_par
+             self->OnKeyup(w_param, l_param);
+             break;
+         case WM_LBUTTONDOWN:
++            if (sMetroParent != nullptr) {
++                SetFocus(h_wnd);
++            }
+             self->OnMouseButtonDown(0);
+             break;
+         case WM_LBUTTONUP:
+@@ -600,8 +616,19 @@ void GfxWindowBackendDXGI::Init(const char* game_name, const char* gfx_api_name,
+         posY = 100;
+     }
+ 
+-    h_wnd = CreateWindowW(WINCLASS_NAME, w_title, WS_OVERLAPPEDWINDOW, posX + wr.left, posY + wr.top, current_width,
+-                          current_height, nullptr, nullptr, nullptr, this);
++    sMetroParent = GetMetroParent();
++    if (sMetroParent != nullptr) {
++        RECT pr;
++        GetClientRect(sMetroParent, &pr);
++        current_width = pr.right - pr.left;
++        current_height = pr.bottom - pr.top;
++        h_wnd = CreateWindowW(WINCLASS_NAME, w_title, WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS, 0, 0, current_width,
++                              current_height, sMetroParent, nullptr, nullptr, this);
++        start_in_fullscreen = false;
++    } else {
++        h_wnd = CreateWindowW(WINCLASS_NAME, w_title, WS_OVERLAPPEDWINDOW, posX + wr.left, posY + wr.top,
++                              current_width, current_height, nullptr, nullptr, nullptr, this);
++    }
+ 
+     LoadDxgi();
+ 
