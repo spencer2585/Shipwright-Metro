@@ -21,6 +21,7 @@ extern "C" {
 #include <z64.h>
 #include "soh/Enhancements/randomizer/randomizer_grotto.h"
 #include "soh/Enhancements/randomizer/randomizerTypes.h"
+#include "variables.h"
 extern PlayState* gPlayState;
 }
 
