@@ -16,17 +16,24 @@
 #include "soh/Notification/Notification.h"
 #include "soh/ShipInit.hpp"
 #include "soh/Network/Sail/Sail.h"
+#include "soh/SaveManager.h"
+#include "soh/Enhancements/randomizer/SeedContext.h"
 
 extern "C" {
 #include <z64.h>
 #include "soh/Enhancements/randomizer/randomizer_grotto.h"
 #include "soh/Enhancements/randomizer/randomizerTypes.h"
+#include "functions.h"
+#include "macros.h"
 #include "variables.h"
 extern PlayState* gPlayState;
 }
 
 // Commands for the Metro app, sent over Sail as console commands. They run on the
 // network thread, so they only record what to do; the game thread applies it.
+
+// randomizerInf word where the app keeps its received-item count.
+#define METRO_COUNTER_WORD 34
 
 static std::atomic<bool> sPaused{ false };
 static bool sPauseApplied = false;
@@ -35,6 +42,8 @@ static std::deque<std::string> sNotifications;
 static std::mutex sDoorMutex;
 static std::unordered_set<int> sDoors;
 static std::atomic<int> sWarp{ -1 };
+static std::atomic<bool> sSaveRequested{ false };
+static std::atomic<bool> sStatusRequested{ false };
 
 extern "C" bool Metro_IsMuted(void) {
     return sPaused.load();
@@ -81,6 +90,50 @@ static bool WarpHandler(std::shared_ptr<Ship::Console> console, const std::vecto
     return 0;
 }
 
+static bool SaveHandler(std::shared_ptr<Ship::Console> console, const std::vector<std::string>& args,
+                        std::string* output) {
+    sSaveRequested = true;
+    return 0;
+}
+
+static bool StatusHandler(std::shared_ptr<Ship::Console> console, const std::vector<std::string>& args,
+                          std::string* output) {
+    sStatusRequested = true;
+    return 0;
+}
+
+static void SendHook(nlohmann::json hook) {
+    if (Sail::Instance != nullptr && Sail::Instance->isConnected) {
+        nlohmann::json payload;
+        payload["id"] = 0;
+        payload["type"] = "hook";
+        payload["hook"] = hook;
+        Sail::Instance->SendJsonToRemote(payload);
+    }
+}
+
+// Same rules as SoH's autosave (Autosave.cpp).
+static bool CanSave() {
+    return GameInteractor::IsSaveLoaded(false) && SaveManager::Instance->SaveFile_Exist(gSaveContext.fileNum) &&
+           gPlayState->sceneNum != SCENE_CHAMBER_OF_THE_SAGES && gPlayState->sceneNum != SCENE_CUTSCENE_MAP &&
+           !(!CHECK_QUEST_ITEM(QUEST_SONG_TIME) && INV_CONTENT(ITEM_OCARINA_TIME) == ITEM_OCARINA_TIME);
+}
+
+// What's loaded, so the app can pick up after reconnecting without a reload.
+static void SendStatus() {
+    nlohmann::json hook;
+    hook["type"] = "MetroStatus";
+    bool loaded = GameInteractor::IsSaveLoaded(false);
+    hook["loaded"] = loaded;
+    if (loaded) {
+        hook["fileNum"] = gSaveContext.fileNum;
+        hook["seed"] = IS_RANDO ? Rando::Context::GetInstance()->GetSeedString() : "";
+        hook["counter"] = gSaveContext.ship.randomizerInf[METRO_COUNTER_WORD];
+        hook["sceneNum"] = gPlayState->sceneNum;
+    }
+    SendHook(hook);
+}
+
 extern "C" void Metro_OnEntrance(int entrance) {
     if (gPlayState == nullptr) {
         return;
@@ -94,14 +147,7 @@ extern "C" void Metro_OnEntrance(int entrance) {
     // The vanilla transition still plays (hidden behind the other game); the game freezes
     // once it's done, and the app brings Link back with metro_warp.
     sPaused = true;
-    if (Sail::Instance != nullptr && Sail::Instance->isConnected) {
-        nlohmann::json payload;
-        payload["id"] = 0;
-        payload["type"] = "hook";
-        payload["hook"]["type"] = "MetroDoor";
-        payload["hook"]["entrance"] = entrance;
-        Sail::Instance->SendJsonToRemote(payload);
-    }
+    SendHook({ { "type", "MetroDoor" }, { "entrance", entrance } });
 }
 
 static bool InTransition() {
@@ -109,6 +155,17 @@ static bool InTransition() {
 }
 
 static void OnFrame() {
+    if (sStatusRequested.exchange(false)) {
+        SendStatus();
+    }
+    if (sSaveRequested.exchange(false)) {
+        bool ok = CanSave();
+        if (ok) {
+            Play_PerformSave(gPlayState);
+        }
+        SendHook({ { "type", "MetroSaved" }, { "ok", ok } });
+    }
+
     if (gPlayState != nullptr && !InTransition()) {
         int warp = sWarp.exchange(-1);
         if (warp >= 0) {
@@ -157,6 +214,8 @@ static void RegisterMetro() {
     console->AddCommand("metro_warp", { WarpHandler,
                                         "Metro: take Link to an entrance (and resume)",
                                         { { "entrance", Ship::ArgumentType::NUMBER } } });
+    console->AddCommand("metro_save", { SaveHandler, "Metro: save the game now (if it can be saved)", {} });
+    console->AddCommand("metro_status", { StatusHandler, "Metro: report what's loaded", {} });
     COND_HOOK(OnGameFrameUpdate, true, OnFrame);
 }
 
