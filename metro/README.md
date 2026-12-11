@@ -19,6 +19,8 @@ Ship of Harkinian 9.3.2 ("Dewey Charlie") with the changes the Metro cross-game 
   - every scene arrival sends `MetroArrived {sceneNum, entrance}`
 - `metro/libultraship.patch` (applied to the submodule by the workflow): when the
   `METRO_PARENT_HWND` environment variable holds a window handle, the DirectX 11 game window
-  is created as a child of that window (drawn inside the app).
+  is a hidden borderless tool window that the app places over its game area. (It used to be
+  a child of the app's window, but a cross-process child ties both programs' input together
+  and dragging the app's windows lagged.)
 - `.github/workflows/metro-build.yml`: builds `soh-metro-windows` (adds `metro.txt`, which the
   app looks for).
