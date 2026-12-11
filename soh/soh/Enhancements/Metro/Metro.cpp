@@ -162,6 +162,9 @@ static void OnFrame() {
         bool ok = CanSave();
         if (ok) {
             Play_PerformSave(gPlayState);
+            // The file is written on SoH's save thread; answer once it's on disk (the
+            // app may close SoH right after).
+            SaveManager::Instance->ThreadPoolWait();
         }
         SendHook({ { "type", "MetroSaved" }, { "ok", ok } });
     }
