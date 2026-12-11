@@ -130,17 +130,20 @@ static void SendStatus() {
         hook["seed"] = IS_RANDO ? Rando::Context::GetInstance()->GetSeedString() : "";
         hook["counter"] = gSaveContext.ship.randomizerInf[METRO_COUNTER_WORD];
         hook["sceneNum"] = gPlayState->sceneNum;
+        hook["entrance"] = gSaveContext.entranceIndex;
     }
     SendHook(hook);
 }
 
-extern "C" void Metro_OnEntrance(int entrance) {
+extern "C" void Metro_OnEntrance(int entrance, int target) {
     if (gPlayState == nullptr) {
         return;
     }
     {
         std::lock_guard<std::mutex> lock(sDoorMutex);
         if (!sDoors.contains(entrance)) {
+            // Every other entrance too, for the app's map.
+            SendHook({ { "type", "MetroEntrance" }, { "entrance", entrance }, { "target", target } });
             return;
         }
     }
@@ -203,6 +206,11 @@ static void OnFrame() {
     }
 }
 
+// Where Link arrived (the entrance tells rooms that share a scene apart).
+static void OnTransitionEnd(int16_t sceneNum) {
+    SendHook({ { "type", "MetroArrived" }, { "sceneNum", sceneNum }, { "entrance", gSaveContext.entranceIndex } });
+}
+
 static void RegisterMetro() {
     auto console = Ship::Context::GetRawInstance()->GetConsole();
     console->AddCommand("metro_pause", { PauseHandler,
@@ -220,6 +228,7 @@ static void RegisterMetro() {
     console->AddCommand("metro_save", { SaveHandler, "Metro: save the game now (if it can be saved)", {} });
     console->AddCommand("metro_status", { StatusHandler, "Metro: report what's loaded", {} });
     COND_HOOK(OnGameFrameUpdate, true, OnFrame);
+    COND_HOOK(OnTransitionEnd, true, OnTransitionEnd);
 }
 
 static RegisterShipInitFunc initFunc(RegisterMetro, {});

@@ -8,9 +8,15 @@ Ship of Harkinian 9.3.2 ("Dewey Charlie") with the changes the Metro cross-game 
   - `metro_doors <entrance> ...`: entrances that lead into another game. Taking one sends a
     `MetroDoor` Sail hook `{entrance}`; the vanilla transition finishes hidden, then the game
     freezes (`Metro_OnEntrance`, called from `Entrance_OverrideNextIndex`,
-    `Entrance_OverrideDynamicExit` and grotto exits)
+    `Entrance_OverrideDynamicExit`, grotto loads and grotto exits). Every other entrance sends
+    `MetroEntrance {entrance, target}` (target: where SoH's entrance shuffle sends it)
   - `metro_warp <entrance>`: resume and take Link to an entrance (grotto 0x700/0x800 numbers
     go through `Grotto_OverrideSpecialEntrance`)
+  - `metro_save`: save now (same rules as autosave), answered with `MetroSaved {ok}` once the
+    file is written
+  - `metro_status`: answered with `MetroStatus {loaded, fileNum, seed, counter, sceneNum,
+    entrance}` (counter: randomizerInf word 34, the app's received-item count)
+  - every scene arrival sends `MetroArrived {sceneNum, entrance}`
 - `metro/libultraship.patch` (applied to the submodule by the workflow): when the
   `METRO_PARENT_HWND` environment variable holds a window handle, the DirectX 11 game window
   is created as a child of that window (drawn inside the app).

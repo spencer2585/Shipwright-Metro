@@ -294,14 +294,14 @@ s16 Entrance_OverrideNextIndex(s16 nextEntranceIndex) {
         return nextEntranceIndex;
     }
 
-    Metro_OnEntrance(nextEntranceIndex);
+    Metro_OnEntrance(nextEntranceIndex, Entrance_GetOverride(nextEntranceIndex));
     Entrance_SetEntranceDiscovered(nextEntranceIndex, false);
     EntranceTracker_SetLastEntranceOverride(nextEntranceIndex);
     return Grotto_OverrideSpecialEntrance(Entrance_GetOverride(nextEntranceIndex));
 }
 
 s16 Entrance_OverrideDynamicExit(s16 dynamicExitIndex) {
-    Metro_OnEntrance(dynamicExitList[dynamicExitIndex]);
+    Metro_OnEntrance(dynamicExitList[dynamicExitIndex], Entrance_GetOverride(dynamicExitList[dynamicExitIndex]));
     Entrance_SetEntranceDiscovered(dynamicExitList[dynamicExitIndex], false);
     EntranceTracker_SetLastEntranceOverride(dynamicExitList[dynamicExitIndex]);
     return Grotto_OverrideSpecialEntrance(Entrance_GetOverride(dynamicExitList[dynamicExitIndex]));
