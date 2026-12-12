@@ -26,5 +26,12 @@ Ship of Harkinian 9.3.2 ("Dewey Charlie") with the changes the Metro cross-game 
   a child of the app's window, but a cross-process child ties both programs' input together
   and dragging the app's windows lagged.) F11 in the game is posted to the app's window as
   `WM_APP + 0x4D` (the app's fullscreen key).
+- `METRO_AUTOPLAY=1` (`MetroBoot.cpp`): once the file select has the run's seed, file 1 opens on
+  its own: made from the seed on the first launch (named after `METRO_PLAYER_NAME`), loaded
+  after that. The app also boots SoH straight to the file select.
+- `METRO_EXTRACT_ONLY=1` with `soh.exe <rom>` (`OTRGlobals.cpp`): make the game data from the ROM
+  and quit. Exit code 0 when done, 2 if extracting failed, 3 if the file isn't a supported ROM.
+- `metro.txt` says `metro <version> <commit>`. The version is bumped whenever the app needs
+  something new from the mod (2: autoplay and extract-only).
 - `.github/workflows/metro-build.yml`: builds `soh-metro-windows` (adds `metro.txt`, which the
   app looks for).

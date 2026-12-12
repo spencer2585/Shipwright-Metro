@@ -428,6 +428,10 @@ void OTRGlobals::RunExtract(int argc, char* argv[]) {
         }
     }
     Extractor extract;
+    // Metro: the app runs "soh.exe <rom>" with METRO_EXTRACT_ONLY=1 to make oot.o2r and quit
+    // (exit code 0 when done, 2 when the extraction failed, 3 when the file isn't a supported ROM).
+    const char* metroExtract = getenv("METRO_EXTRACT_ONLY");
+    const bool metroExtractOnly = metroExtract != nullptr && metroExtract[0] == '1';
     PromptSteps promptStep = PS_FILE_CHECK;
     bool generatedIsMQ = false;
     // Whether generatedIsMQ is set, i.e. the first prompted rom extracted fine
@@ -591,6 +595,9 @@ void OTRGlobals::RunExtract(int argc, char* argv[]) {
             }
             case ES_EXTRACT_ARGS: {
 #if !defined(__SWITCH__) && !defined(__WIIU__)
+                if (args.empty() && metroExtractOnly) {
+                    exit(lastExtractFailed ? 2 : 0);
+                }
                 if (args.empty()) {
                     SohGui::RegisterPopup(
                         "Run Ship of Harkinian", "All files have been processed. Run SoH?", "Yes", "No",
@@ -632,6 +639,8 @@ void OTRGlobals::RunExtract(int argc, char* argv[]) {
                             extractCount = totalExtract = 0;
                         });
                     }
+                } else if (metroExtractOnly) {
+                    exit(3);
                 } else {
                     bool open = true;
                     std::string msg = "File\n" + std::string(file) + "\nis not a ROM or does not match supported ROMs.";
@@ -777,6 +786,9 @@ void OTRGlobals::RunExtract(int argc, char* argv[]) {
                     SohGui::RegisterPopup("Extraction Crashed", e.what(), "Close", "", []() { exit(1); });
                 }
                 lastExtractFailed = extractFailed;
+                if (extractFailed && metroExtractOnly) {
+                    exit(2);
+                }
                 if (extractFailed) {
                     SohGui::RegisterPopup("Extraction Failed",
                                           "The ROM could not be extracted. Check the log for details.", "OK", "");
