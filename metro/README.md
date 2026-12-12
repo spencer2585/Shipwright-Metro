@@ -17,6 +17,9 @@ Ship of Harkinian 9.3.2 ("Dewey Charlie") with the changes the Metro cross-game 
   - `metro_status`: answered with `MetroStatus {loaded, fileNum, seed, counter, sceneNum,
     entrance}` (counter: randomizerInf word 34, the app's received-item count)
   - every scene arrival sends `MetroArrived {sceneNum, entrance}`
+- When the game is paused or leaves through a door into another game and SoH has the
+  keyboard, it hands the foreground back to the app's window (`MetroWin.cpp`): only the
+  foreground program may, so the app can't take it back itself.
 - `metro/libultraship.patch` (applied to the submodule by the workflow): when the
   `METRO_PARENT_HWND` environment variable holds a window handle, the DirectX 11 game window
   is a hidden borderless tool window that the app places over its game area. (It used to be

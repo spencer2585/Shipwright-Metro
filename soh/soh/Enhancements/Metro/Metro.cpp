@@ -49,12 +49,17 @@ extern "C" bool Metro_IsMuted(void) {
     return sPaused.load();
 }
 
+void Metro_HandFocusBack(); // MetroWin.cpp
+
 static bool PauseHandler(std::shared_ptr<Ship::Console> console, const std::vector<std::string>& args,
                          std::string* output) {
     if (args.size() < 2) {
         return 1;
     }
     sPaused = args[1] != "0";
+    if (sPaused) {
+        Metro_HandFocusBack();
+    }
     return 0;
 }
 
@@ -150,6 +155,7 @@ extern "C" void Metro_OnEntrance(int entrance, int target) {
     // The vanilla transition still plays (hidden behind the other game); the game freezes
     // once it's done, and the app brings Link back with metro_warp.
     sPaused = true;
+    Metro_HandFocusBack();
     SendHook({ { "type", "MetroDoor" }, { "entrance", entrance } });
 }
 
