@@ -1,5 +1,5 @@
 diff --git a/src/fast/backends/gfx_dxgi.cpp b/src/fast/backends/gfx_dxgi.cpp
-index 09c04da3..645190f2 100644
+index 09c04da3..a5287719 100644
 --- a/src/fast/backends/gfx_dxgi.cpp
 +++ b/src/fast/backends/gfx_dxgi.cpp
 @@ -2,6 +2,7 @@
@@ -41,7 +41,19 @@ index 09c04da3..645190f2 100644
          return;
      }
  
-@@ -600,12 +616,28 @@ void GfxWindowBackendDXGI::Init(const char* game_name, const char* gfx_api_name,
+@@ -425,6 +441,11 @@ static LRESULT CALLBACK gfx_dxgi_wnd_proc(HWND h_wnd, UINT message, WPARAM w_par
+             }
+             break;
+         case WM_KEYDOWN:
++            // Metro: F11 is the app's fullscreen key; pass it on (WM_APP + 'M').
++            if (sMetroParent != nullptr && w_param == VK_F11) {
++                PostMessageW(sMetroParent, WM_APP + 0x4D, w_param, 0);
++                break;
++            }
+             self->OnKeydown(w_param, l_param);
+             break;
+         case WM_KEYUP:
+@@ -600,12 +621,28 @@ void GfxWindowBackendDXGI::Init(const char* game_name, const char* gfx_api_name,
          posY = 100;
      }
  

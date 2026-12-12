@@ -24,6 +24,7 @@ Ship of Harkinian 9.3.2 ("Dewey Charlie") with the changes the Metro cross-game 
   `METRO_PARENT_HWND` environment variable holds a window handle, the DirectX 11 game window
   is a hidden borderless tool window that the app places over its game area. (It used to be
   a child of the app's window, but a cross-process child ties both programs' input together
-  and dragging the app's windows lagged.)
+  and dragging the app's windows lagged.) F11 in the game is posted to the app's window as
+  `WM_APP + 0x4D` (the app's fullscreen key).
 - `.github/workflows/metro-build.yml`: builds `soh-metro-windows` (adds `metro.txt`, which the
   app looks for).
