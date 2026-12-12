@@ -6,11 +6,13 @@ Ship of Harkinian 9.3.2 ("Dewey Charlie") with the changes the Metro cross-game 
   - `metro_pause 1|0`: freeze/resume gameplay (frame advance) and mute
   - `metro_notify <text>`: show a notification
   - `metro_doors <entrance> ...`: entrances that lead into another game. Taking one sends a
-    `MetroDoor` Sail hook `{entrance}`; the vanilla transition finishes hidden, then the game
-    freezes (`Metro_OnEntrance`, called from `Entrance_OverrideNextIndex`,
+    `MetroDoor` Sail hook `{entrance}` once the door's fade-out is done; the game is held on
+    that black screen before the next scene loads (a non-fade transition lands first, then
+    freezes) (`Metro_OnEntrance`, called from `Entrance_OverrideNextIndex`,
     `Entrance_OverrideDynamicExit`, grotto loads and grotto exits). Every other entrance sends
     `MetroEntrance {entrance, target}` (target: where SoH's entrance shuffle sends it)
-  - `metro_warp <entrance>`: resume and take Link to an entrance (grotto 0x700/0x800 numbers
+  - `metro_warp <entrance>`: resume and take Link to an entrance (when held on a door's black
+    screen, that scene load goes there instead; grotto 0x700/0x800 numbers
     go through `Grotto_OverrideSpecialEntrance`)
   - `metro_save`: save now (same rules as autosave), answered with `MetroSaved {ok}` once the
     file is written

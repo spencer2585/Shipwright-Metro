@@ -43,6 +43,13 @@ static std::mutex sDoorMutex;
 static std::unordered_set<int> sDoors;
 static std::atomic<int> sWarp{ -1 };
 static std::atomic<bool> sSaveRequested{ false };
+// Link took a door into another game: let its fade-out play, then hold the game there,
+// on a black screen, before the next scene loads (sHeld). The app warps him on from
+// there, so the door's own destination is never shown.
+static bool sLeaving = false;
+static int sLeavingEntrance = -1;
+static int sLeavingFrames = 0;
+static bool sHeld = false;
 static std::atomic<bool> sStatusRequested{ false };
 
 extern "C" bool Metro_IsMuted(void) {
@@ -152,15 +159,28 @@ extern "C" void Metro_OnEntrance(int entrance, int target) {
             return;
         }
     }
-    // The vanilla transition still plays (hidden behind the other game); the game freezes
-    // once it's done, and the app brings Link back with metro_warp.
-    sPaused = true;
-    Metro_HandFocusBack();
-    SendHook({ { "type", "MetroDoor" }, { "entrance", entrance } });
+    // The fade-out plays; OnFrame holds the game once it's black and tells the app.
+    sLeaving = true;
+    sLeavingEntrance = entrance;
+    sLeavingFrames = 0;
 }
 
 static bool InTransition() {
     return gPlayState->transitionTrigger != TRANS_TRIGGER_OFF || gPlayState->transitionMode != TRANS_MODE_OFF;
+}
+
+// The fade-out of a scene change is done: the next update loads the next scene.
+static bool FadedOut() {
+    return gPlayState->transitionMode == TRANS_MODE_INSTANCE_RUNNING &&
+           gPlayState->transitionTrigger != TRANS_TRIGGER_END &&
+           gPlayState->transitionCtx.transitionType < TRANS_TYPE_MAX &&
+           gPlayState->transitionCtx.isDone(&gPlayState->transitionCtx.data);
+}
+
+static void Hold(bool held) {
+    sHeld = held;
+    gPlayState->frameAdvCtx.enabled = held;
+    sPauseApplied = held;
 }
 
 static void OnFrame() {
@@ -178,9 +198,34 @@ static void OnFrame() {
         SendHook({ { "type", "MetroSaved" }, { "ok", ok } });
     }
 
+    if (gPlayState != nullptr && sLeaving && (FadedOut() || (!InTransition() && ++sLeavingFrames > 2))) {
+        // Black and about to load the door's own destination: hold here. (A transition
+        // that isn't a fade gets through; then the game is held where it landed.)
+        sLeaving = false;
+        sPaused = true;
+        Hold(true);
+        Metro_HandFocusBack();
+        SendHook({ { "type", "MetroDoor" }, { "entrance", sLeavingEntrance } });
+    }
+
+    if (gPlayState != nullptr && sHeld && InTransition()) {
+        int warp = sWarp.exchange(-1);
+        if (warp >= 0) {
+            // Still black: load where Link arrives instead, and fade in there.
+            if (warp >= ENTRANCE_GROTTO_LOAD_START && warp < ENTRANCE_GROTTO_EXIT_START + NUM_GROTTOS) {
+                warp = Grotto_OverrideSpecialEntrance(warp);
+            }
+            gPlayState->nextEntranceIndex = warp;
+            gSaveContext.nextTransitionType = TRANS_TYPE_FADE_BLACK;
+            sPaused = false;
+            Hold(false);
+        }
+    }
+
     if (gPlayState != nullptr && !InTransition()) {
         int warp = sWarp.exchange(-1);
         if (warp >= 0) {
+            sHeld = false;
             sPaused = false;
             gPlayState->frameAdvCtx.enabled = false;
             sPauseApplied = false;
@@ -195,8 +240,11 @@ static void OnFrame() {
     }
 
     bool paused = sPaused.load();
-    // Freeze only between transitions, so a transition that started never stalls halfway.
-    if (gPlayState != nullptr && (paused || sPauseApplied) && (!paused || !InTransition())) {
+    // Freeze only between transitions, so a transition that started never stalls halfway
+    // (except while held on a door's black screen: only a warp lets go of that).
+    if (gPlayState != nullptr && sHeld && InTransition()) {
+        gPlayState->frameAdvCtx.enabled = true;
+    } else if (gPlayState != nullptr && (paused || sPauseApplied) && (!paused || !InTransition())) {
         // Frame advance with no stepping freezes gameplay while the game keeps drawing.
         gPlayState->frameAdvCtx.enabled = paused;
         sPauseApplied = paused;
