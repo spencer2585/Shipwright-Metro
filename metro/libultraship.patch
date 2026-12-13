@@ -1,5 +1,42 @@
+diff --git a/src/fast/backends/gfx_direct3d11.cpp b/src/fast/backends/gfx_direct3d11.cpp
+index b986332d..eadb4fe8 100644
+--- a/src/fast/backends/gfx_direct3d11.cpp
++++ b/src/fast/backends/gfx_direct3d11.cpp
+@@ -50,6 +50,9 @@ using namespace Microsoft::WRL; // For ComPtr
+ 
+ namespace Fast {
+ 
++// Metro: see gfx_dxgi.cpp.
++extern Microsoft::WRL::ComPtr<IDXGIAdapter> gMetroAdapter;
++
+ GfxRenderingAPIDX11::~GfxRenderingAPIDX11() {
+ }
+ 
+@@ -119,9 +122,19 @@ static bool CreateDeviceFunc(class GfxRenderingAPIDX11* self, bool SoftwareRende
+         SPDLOG_INFO("Using software renderer.");
+     }
+ 
+-    HRESULT res = self->mDX11CreateDevice(
+-        NULL, SoftwareRenderer ? D3D_DRIVER_TYPE_WARP : D3D_DRIVER_TYPE_HARDWARE, nullptr, device_creation_flags, NULL,
+-        NULL, D3D11_SDK_VERSION, self->mDevice.GetAddressOf(), &self->mFeatureLevel, self->mContext.GetAddressOf());
++    HRESULT res = E_FAIL;
++    // Metro: the high-performance GPU first (see gMetroAdapter), then whatever Windows picks.
++    if (!SoftwareRenderer && gMetroAdapter != nullptr) {
++        res = self->mDX11CreateDevice(gMetroAdapter.Get(), D3D_DRIVER_TYPE_UNKNOWN, nullptr, device_creation_flags,
++                                      NULL, NULL, D3D11_SDK_VERSION, self->mDevice.GetAddressOf(),
++                                      &self->mFeatureLevel, self->mContext.GetAddressOf());
++    }
++    if (FAILED(res)) {
++        res = self->mDX11CreateDevice(NULL, SoftwareRenderer ? D3D_DRIVER_TYPE_WARP : D3D_DRIVER_TYPE_HARDWARE,
++                                      nullptr, device_creation_flags, NULL, NULL, D3D11_SDK_VERSION,
++                                      self->mDevice.GetAddressOf(), &self->mFeatureLevel,
++                                      self->mContext.GetAddressOf());
++    }
+ 
+     // Get and log name of adapter
+     IDXGIDevice* DXGIDevice = nullptr;
 diff --git a/src/fast/backends/gfx_dxgi.cpp b/src/fast/backends/gfx_dxgi.cpp
-index 09c04da3..58052cfd 100644
+index 09c04da3..72588d4c 100644
 --- a/src/fast/backends/gfx_dxgi.cpp
 +++ b/src/fast/backends/gfx_dxgi.cpp
 @@ -2,6 +2,7 @@
@@ -10,10 +47,22 @@ index 09c04da3..58052cfd 100644
  
  #include <map>
  #include <set>
-@@ -85,6 +86,21 @@ void GfxWindowBackendDXGI::ApplyMaxFrameLatency(bool first) {
+@@ -13,6 +14,7 @@
+ #include <dxgi1_3.h>
+ #include <dxgi1_4.h>
+ #include <dxgi1_5.h>
++#include <dxgi1_6.h>
+ #include <versionhelpers.h>
+ 
+ #include <shellscalingapi.h>
+@@ -85,6 +87,25 @@ void GfxWindowBackendDXGI::ApplyMaxFrameLatency(bool first) {
      mAppliedMaxFrameLatency = mMaxFrameLatency;
  }
  
++// Metro: the GPU to draw with. Windows may give a program it doesn't know the integrated GPU
++// (on a PC that also has a graphics card), which is slow and can hang; ask for the fast one.
++Microsoft::WRL::ComPtr<IDXGIAdapter> gMetroAdapter;
++
 +// Metro: when METRO_PARENT_HWND is set, the app shows the game over its own window. The game
 +// window is a borderless popup the app keeps on top of its game area. Not a child or owned
 +// window: across processes those tie the two programs' input together, and dragging the
@@ -32,7 +81,7 @@ index 09c04da3..58052cfd 100644
  static std::vector<std::tuple<HMONITOR, RECT, BOOL>> GetMonitorList() {
      std::vector<std::tuple<HMONITOR, RECT, BOOL>> monitors;
      EnumDisplayMonitors(
-@@ -151,7 +167,7 @@ void GfxWindowBackendDXGI::ToggleBorderlessWindowFullScreen(bool enable, bool ca
+@@ -151,7 +172,7 @@ void GfxWindowBackendDXGI::ToggleBorderlessWindowFullScreen(bool enable, bool ca
      // sync interval of latency extra. On Win 10 however (maybe Win 8 too), due to
      // "fullscreen optimizations" the latency is eliminated.
  
@@ -41,7 +90,7 @@ index 09c04da3..58052cfd 100644
          return;
      }
  
-@@ -424,7 +440,16 @@ static LRESULT CALLBACK gfx_dxgi_wnd_proc(HWND h_wnd, UINT message, WPARAM w_par
+@@ -424,7 +445,16 @@ static LRESULT CALLBACK gfx_dxgi_wnd_proc(HWND h_wnd, UINT message, WPARAM w_par
                  self->mOnAllKeysUp();
              }
              break;
@@ -58,7 +107,7 @@ index 09c04da3..58052cfd 100644
              self->OnKeydown(w_param, l_param);
              break;
          case WM_KEYUP:
-@@ -600,12 +625,28 @@ void GfxWindowBackendDXGI::Init(const char* game_name, const char* gfx_api_name,
+@@ -600,12 +630,28 @@ void GfxWindowBackendDXGI::Init(const char* game_name, const char* gfx_api_name,
          posY = 100;
      }
  
@@ -90,3 +139,16 @@ index 09c04da3..58052cfd 100644
      UpdateWindow(h_wnd);
  
      // Get refresh rate
+@@ -1031,6 +1077,12 @@ void GfxWindowBackendDXGI::CreateFactoryAndDevice(bool debug, int d3d_version, c
+         ThrowIfFailed(CreateDXGIFactory1(__uuidof(IDXGIFactory2), &mFactory));
+     }
+ 
++    ComPtr<IDXGIFactory6> factory6;
++    if (mFactory.As(&factory6) == S_OK) {
++        factory6->EnumAdapterByGpuPreference(0, DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE, __uuidof(IDXGIAdapter),
++                                             &gMetroAdapter);
++    }
++
+     ComPtr<IDXGIFactory4> factory4;
+     if (mFactory->QueryInterface(__uuidof(IDXGIFactory4), &factory4) == S_OK) {
+         mDXGI11_4 = true;

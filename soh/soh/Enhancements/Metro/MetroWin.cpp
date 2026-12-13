@@ -3,6 +3,12 @@
 #include <windows.h>
 #include <cstdlib>
 
+// Ask NVIDIA and AMD drivers for the graphics card over the integrated GPU.
+extern "C" {
+__declspec(dllexport) DWORD NvOptimusEnablement = 1;
+__declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
+}
+
 // The game is leaving the screen: if our window has the keyboard, give it back to the
 // app's window. Only the program in the foreground may do that, so the app can't take it
 // back itself (Windows flashes its taskbar button instead).

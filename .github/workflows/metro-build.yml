@@ -100,7 +100,7 @@ jobs:
       run: |
         Expand-Archive -Path _packages/soh-windows.zip -DestinationPath soh-metro
         Rename-Item -Path soh-metro/soh.exe -NewName soh-metro.exe
-        Set-Content -Path soh-metro/metro.txt -Value "metro 5 ${{ github.sha }}"
+        Set-Content -Path soh-metro/metro.txt -Value "metro 6 ${{ github.sha }}"
     - name: Upload build
       uses: actions/upload-artifact@v7
       with:

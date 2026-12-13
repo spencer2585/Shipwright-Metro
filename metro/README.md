@@ -30,6 +30,10 @@ Ship of Harkinian 9.3.2 ("Dewey Charlie") with the changes the Metro cross-game 
   `WM_APP + 0x4D` (the app's fullscreen key). The app posts `WM_APP + 0x4E` (wParam 1 show,
   0 hide) to the game window, which shows or hides itself (from Metro 5; before that the
   app showed and hid it from outside).
+- It draws with the high-performance GPU (`gMetroAdapter` in the libultraship patch:
+  `EnumAdapterByGpuPreference`; and `NvOptimusEnablement` / `AmdPowerXpressRequestHighPerformance`
+  in `MetroWin.cpp`). Windows can otherwise run an unknown program on the integrated GPU of a
+  PC that also has a graphics card, where it was slow to start and could hang (Metro 6).
 - `METRO_AUTOPLAY=1` (`MetroBoot.cpp`): once the file select has the run's seed, file 1 opens on
   its own: made from the seed on the first launch (named after `METRO_PLAYER_NAME`), loaded
   after that. The app also boots SoH straight to the file select.
