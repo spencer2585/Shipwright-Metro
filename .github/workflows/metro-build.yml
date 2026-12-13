@@ -46,6 +46,9 @@ jobs:
   build-windows:
     needs: generate-soh-otr
     runs-on: windows-latest
+    permissions:
+      id-token: write
+      contents: read
     steps:
     - name: Install dependencies
       run: |
@@ -101,6 +104,34 @@ jobs:
         Expand-Archive -Path _packages/soh-windows.zip -DestinationPath soh-metro
         Rename-Item -Path soh-metro/soh.exe -NewName soh-metro.exe
         Set-Content -Path soh-metro/metro.txt -Value "metro 6 ${{ github.sha }}"
+    # Sign with Artifact Signing (account spencersigning, profile Metro). GitHub signs in
+    # to Azure as the app registration through OIDC (federated credential for this repo's
+    # errando branch), so no password is stored; it only holds the Certificate Profile
+    # Signer role, no access to the subscription itself.
+    - name: Azure login
+      uses: azure/login@v3
+      with:
+        client-id: ${{ secrets.AZURE_CLIENT_ID }}
+        tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+        allow-no-subscriptions: true
+    - name: Sign
+      uses: azure/artifact-signing-action@v2
+      with:
+        endpoint: https://eus.codesigning.azure.net/
+        signing-account-name: spencersigning
+        certificate-profile-name: Metro
+        files-folder: ${{ github.workspace }}\soh-metro
+        files-folder-filter: exe,dll
+        files-folder-recurse: true
+        file-digest: SHA256
+        timestamp-rfc3161: http://timestamp.acs.microsoft.com
+        timestamp-digest: SHA256
+    - name: Check signature
+      shell: pwsh
+      run: |
+        $sig = Get-AuthenticodeSignature soh-metro/soh-metro.exe
+        $sig | Format-List Status, StatusMessage, SignerCertificate
+        if ($sig.Status -ne 'Valid') { throw "soh-metro.exe isn't validly signed: $($sig.Status)" }
     - name: Upload build
       uses: actions/upload-artifact@v7
       with:
