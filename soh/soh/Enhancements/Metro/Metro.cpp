@@ -58,6 +58,30 @@ extern "C" bool Metro_IsMuted(void) {
 
 void Metro_HandFocusBack(); // MetroWin.cpp
 
+// A whole number, or nothing: a bad argument must not throw on Sail's thread.
+static bool ParseInt(const std::string& text, int& out) {
+    try {
+        size_t used = 0;
+        out = std::stoi(text, &used, 0);
+        return used == text.size();
+    } catch (...) {
+        return false;
+    }
+}
+
+static bool IsEntrance(int index) {
+    return (index >= 0 && index < ENTR_MAX) ||
+           (index >= ENTRANCE_GROTTO_LOAD_START && index < ENTRANCE_GROTTO_EXIT_START + NUM_GROTTOS);
+}
+
+// The entrance to load for a warp, or -1 if it isn't one the game has.
+static int ResolveWarp(int warp) {
+    if (warp >= ENTRANCE_GROTTO_LOAD_START && warp < ENTRANCE_GROTTO_EXIT_START + NUM_GROTTOS) {
+        warp = Grotto_OverrideSpecialEntrance(warp);
+    }
+    return warp >= 0 && warp < ENTR_MAX ? warp : -1;
+}
+
 static bool PauseHandler(std::shared_ptr<Ship::Console> console, const std::vector<std::string>& args,
                          std::string* output) {
     if (args.size() < 2) {
@@ -87,10 +111,16 @@ static bool DoorsHandler(std::shared_ptr<Ship::Console> console, const std::vect
                          std::string* output) {
     std::lock_guard<std::mutex> lock(sDoorMutex);
     sDoors.clear();
+    bool ok = true;
     for (size_t i = 1; i < args.size(); i++) {
-        sDoors.insert(std::stoi(args[i], nullptr, 0));
+        int index;
+        if (ParseInt(args[i], index) && IsEntrance(index)) {
+            sDoors.insert(index);
+        } else {
+            ok = false;
+        }
     }
-    return 0;
+    return !ok;
 }
 
 static bool WarpHandler(std::shared_ptr<Ship::Console> console, const std::vector<std::string>& args,
@@ -98,7 +128,11 @@ static bool WarpHandler(std::shared_ptr<Ship::Console> console, const std::vecto
     if (args.size() < 2) {
         return 1;
     }
-    sWarp = std::stoi(args[1], nullptr, 0);
+    int warp;
+    if (!ParseInt(args[1], warp) || !IsEntrance(warp)) {
+        return 1;
+    }
+    sWarp = warp;
     return 0;
 }
 
@@ -211,30 +245,28 @@ static void OnFrame() {
     if (gPlayState != nullptr && sHeld && InTransition()) {
         int warp = sWarp.exchange(-1);
         if (warp >= 0) {
-            // Still black: load where Link arrives instead, and fade in there.
+            // Still black: load where Link arrives instead, and fade in there. (If that
+            // isn't a real entrance, let go and the door's own destination loads.)
             // Some exits leave a respawn flag that would put Link at the old scene's spot.
-            gSaveContext.respawnFlag = 0;
-            if (warp >= ENTRANCE_GROTTO_LOAD_START && warp < ENTRANCE_GROTTO_EXIT_START + NUM_GROTTOS) {
-                warp = Grotto_OverrideSpecialEntrance(warp);
+            warp = ResolveWarp(warp);
+            if (warp >= 0) {
+                gSaveContext.respawnFlag = 0;
+                gPlayState->nextEntranceIndex = warp;
+                gSaveContext.nextTransitionType = TRANS_TYPE_FADE_BLACK;
             }
-            gPlayState->nextEntranceIndex = warp;
-            gSaveContext.nextTransitionType = TRANS_TYPE_FADE_BLACK;
             sPaused = false;
             Hold(false);
         }
     }
 
     if (gPlayState != nullptr && !InTransition()) {
-        int warp = sWarp.exchange(-1);
+        int warp = ResolveWarp(sWarp.exchange(-1));
         if (warp >= 0) {
             sHeld = false;
             sPaused = false;
             gPlayState->frameAdvCtx.enabled = false;
             sPauseApplied = false;
             gSaveContext.respawnFlag = 0;
-            if (warp >= ENTRANCE_GROTTO_LOAD_START && warp < ENTRANCE_GROTTO_EXIT_START + NUM_GROTTOS) {
-                warp = Grotto_OverrideSpecialEntrance(warp);
-            }
             gPlayState->nextEntranceIndex = warp;
             gPlayState->transitionTrigger = TRANS_TRIGGER_START;
             gPlayState->transitionType = TRANS_TYPE_FADE_BLACK;

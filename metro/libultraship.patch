@@ -36,7 +36,7 @@ index b986332d..eadb4fe8 100644
      // Get and log name of adapter
      IDXGIDevice* DXGIDevice = nullptr;
 diff --git a/src/fast/backends/gfx_dxgi.cpp b/src/fast/backends/gfx_dxgi.cpp
-index 09c04da3..72588d4c 100644
+index 09c04da3..c04f10bb 100644
 --- a/src/fast/backends/gfx_dxgi.cpp
 +++ b/src/fast/backends/gfx_dxgi.cpp
 @@ -2,6 +2,7 @@
@@ -121,8 +121,10 @@ index 09c04da3..72588d4c 100644
 +        ClientToScreen(sMetroParent, &origin);
 +        current_width = pr.right - pr.left;
 +        current_height = pr.bottom - pr.top;
-+        // Tool window: not in the taskbar or Alt+Tab. Hidden until the app places it.
-+        h_wnd = CreateWindowExW(WS_EX_TOOLWINDOW, WINCLASS_NAME, w_title, WS_POPUP, origin.x, origin.y, current_width,
++        // Tool window: not in the taskbar or Alt+Tab. Starts visible but off-screen,
++        // left of every monitor, until the app places it.
++        int offX = GetSystemMetrics(SM_XVIRTUALSCREEN) - current_width - 64;
++        h_wnd = CreateWindowExW(WS_EX_TOOLWINDOW, WINCLASS_NAME, w_title, WS_POPUP, offX, origin.y, current_width,
 +                                current_height, nullptr, nullptr, nullptr, this);
 +        start_in_fullscreen = false;
 +    } else {
@@ -133,9 +135,7 @@ index 09c04da3..72588d4c 100644
      LoadDxgi();
  
 -    ShowWindow(h_wnd, SW_SHOW);
-+    if (sMetroParent == nullptr) {
-+        ShowWindow(h_wnd, SW_SHOW);
-+    }
++    ShowWindow(h_wnd, sMetroParent == nullptr ? SW_SHOW : SW_SHOWNA);
      UpdateWindow(h_wnd);
  
      // Get refresh rate

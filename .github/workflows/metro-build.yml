@@ -103,7 +103,7 @@ jobs:
       run: |
         Expand-Archive -Path _packages/soh-windows.zip -DestinationPath soh-metro
         Rename-Item -Path soh-metro/soh.exe -NewName soh-metro.exe
-        Set-Content -Path soh-metro/metro.txt -Value "metro 6 ${{ github.sha }}"
+        Set-Content -Path soh-metro/metro.txt -Value "metro 7 ${{ github.sha }}"
     # Sign with Artifact Signing (account spencersigning, profile Metro). GitHub signs in
     # to Azure as the app registration through OIDC (federated credential for this repo's
     # errando branch), so no password is stored; it only holds the Certificate Profile
