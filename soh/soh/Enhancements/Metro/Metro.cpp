@@ -212,6 +212,8 @@ static void OnFrame() {
         int warp = sWarp.exchange(-1);
         if (warp >= 0) {
             // Still black: load where Link arrives instead, and fade in there.
+            // Some exits leave a respawn flag that would put Link at the old scene's spot.
+            gSaveContext.respawnFlag = 0;
             if (warp >= ENTRANCE_GROTTO_LOAD_START && warp < ENTRANCE_GROTTO_EXIT_START + NUM_GROTTOS) {
                 warp = Grotto_OverrideSpecialEntrance(warp);
             }
@@ -229,6 +231,7 @@ static void OnFrame() {
             sPaused = false;
             gPlayState->frameAdvCtx.enabled = false;
             sPauseApplied = false;
+            gSaveContext.respawnFlag = 0;
             if (warp >= ENTRANCE_GROTTO_LOAD_START && warp < ENTRANCE_GROTTO_EXIT_START + NUM_GROTTOS) {
                 warp = Grotto_OverrideSpecialEntrance(warp);
             }
