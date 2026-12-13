@@ -27,12 +27,17 @@ Ship of Harkinian 9.3.2 ("Dewey Charlie") with the changes the Metro cross-game 
   is a hidden borderless tool window that the app places over its game area. (It used to be
   a child of the app's window, but a cross-process child ties both programs' input together
   and dragging the app's windows lagged.) F11 in the game is posted to the app's window as
-  `WM_APP + 0x4D` (the app's fullscreen key).
+  `WM_APP + 0x4D` (the app's fullscreen key). The app posts `WM_APP + 0x4E` (wParam 1 show,
+  0 hide) to the game window, which shows or hides itself (from Metro 5; before that the
+  app showed and hid it from outside).
 - `METRO_AUTOPLAY=1` (`MetroBoot.cpp`): once the file select has the run's seed, file 1 opens on
   its own: made from the seed on the first launch (named after `METRO_PLAYER_NAME`), loaded
   after that. The app also boots SoH straight to the file select.
-- `METRO_EXTRACT_ONLY=1` with `soh.exe <rom>` (`OTRGlobals.cpp`): make the game data from the ROM
+- `METRO_EXTRACT_ONLY=1` with `soh-metro.exe <rom>` (`OTRGlobals.cpp`): make the game data from the ROM
   and quit. Exit code 0 when done, 2 if extracting failed, 3 if the file isn't a supported ROM.
+- From Metro 5 the program is `soh-metro.exe`, and its file details (`soh/properties.h.in`)
+  name it Ship of Harkinian Metro: an unsigned build carrying the official soh.exe's name
+  and details looks like an altered copy of it to antivirus software.
 - `metro.txt` says `metro <version> <commit>`. The version is bumped whenever the app needs
   something new from the mod (2: autoplay and extract-only).
 - `.github/workflows/metro-build.yml`: builds `soh-metro-windows` (adds `metro.txt`, which the
