@@ -2,8 +2,12 @@ name: metro-build
 on:
   push:
     branches: [errando]
-    tags: ['alpha-*', 'v*']
   workflow_dispatch:
+    inputs:
+      release:
+        description: "Publish as a release with this tag (e.g. alpha-0.1.0); empty for a plain build"
+        required: false
+        default: ""
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -109,17 +113,18 @@ jobs:
       with:
         name: soh-metro-windows
         path: soh-metro
-    # A pushed tag publishes a release (prerelease) with the package as soh-metro-windows.zip,
-    # the asset the app downloads. Notes are metro/release-notes.md.
+    # Run by hand with a release tag: publishes a prerelease of this commit, with the package
+    # as soh-metro-windows.zip (the asset the app downloads). Notes: metro/release-notes.md.
     - name: Publish release
-      if: startsWith(github.ref, 'refs/tags/')
+      if: inputs.release != ''
       shell: pwsh
       env:
         GH_TOKEN: ${{ github.token }}
       run: |
         Compress-Archive -Path soh-metro/* -DestinationPath soh-metro-windows.zip
-        $name = "Ship of Harkinian Metro " + ("${{ github.ref_name }}" -replace '^alpha-', 'Alpha ')
-        gh release create "${{ github.ref_name }}" soh-metro-windows.zip --repo "${{ github.repository }}" --title $name --notes-file metro/release-notes.md --prerelease
+        $tag = "${{ inputs.release }}"
+        $name = "Ship of Harkinian Metro " + ($tag -replace '^alpha-', 'Alpha ')
+        gh release create $tag soh-metro-windows.zip --repo "${{ github.repository }}" --target "${{ github.sha }}" --title $name --notes-file metro/release-notes.md --prerelease
     - name: Save Cache VCPKG folder
       if: always()
       uses: actions/cache/save@v5
